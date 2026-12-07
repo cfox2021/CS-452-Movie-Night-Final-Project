@@ -12,8 +12,38 @@ type TmdbMovie = {
   genres?: Array<{ name?: string }>;
 };
 
+type TmdbReleaseDates = {
+  results?: Array<{
+    iso_3166_1?: string;
+    release_dates?: Array<{ certification?: string }>;
+  }>;
+};
+
 function jsonResponse(body: Record<string, unknown>, status = 200) {
   return Response.json(body, { status, headers: corsHeaders });
+}
+
+async function getUsCertification(movieId: number, accessToken: string): Promise<string> {
+  try {
+    const response = await fetch(`https://api.themoviedb.org/3/movie/${movieId}/release_dates`, {
+      headers: {
+        accept: "application/json",
+        authorization: `Bearer ${accessToken}`,
+      },
+    });
+    if (!response.ok) return "Unknown";
+
+    const releaseDates = await response.json() as TmdbReleaseDates;
+    const usReleases = releaseDates.results?.filter((entry) => entry.iso_3166_1?.toUpperCase() === "US") ?? [];
+    const certification = usReleases
+      .flatMap((entry) => entry.release_dates ?? [])
+      .map((entry) => entry.certification?.trim())
+      .find((value) => Boolean(value));
+    if (certification) return certification;
+    return usReleases.length ? "NR" : "Unknown";
+  } catch {
+    return "Unknown";
+  }
 }
 
 Deno.serve(async (request) => {
@@ -74,18 +104,35 @@ Deno.serve(async (request) => {
 
     const result = await tmdbResponse.json();
     if (action === "search") {
-      const results = Array.isArray(result.results)
+      const results: Array<{
+        id: number;
+        title: string;
+        overview: string;
+        release_date: string;
+        poster_path: string | null;
+        vote_average: number | null;
+        certification?: string;
+      }> = Array.isArray(result.results)
         ? result.results
             .filter((movie: TmdbMovie) => Number.isSafeInteger(movie.id) && typeof movie.title === "string")
             .map((movie: TmdbMovie) => ({
-              id: movie.id,
-              title: movie.title,
+              id: movie.id as number,
+              title: movie.title as string,
               overview: movie.overview ?? "",
               release_date: movie.release_date ?? "",
               poster_path: movie.poster_path ?? null,
               vote_average: movie.vote_average ?? null,
             }))
         : [];
+      // Fetch certifications in small batches to keep the server-side TMDB
+      // token private without sending a burst of per-movie requests.
+      for (let index = 0; index < results.length; index += 4) {
+        const batch = results.slice(index, index + 4);
+        const certifications = await Promise.all(batch.map((movie) => getUsCertification(movie.id, accessToken)));
+        batch.forEach((movie, batchIndex) => {
+          movie.certification = certifications[batchIndex];
+        });
+      }
       return jsonResponse({ results });
     }
 
@@ -94,6 +141,7 @@ Deno.serve(async (request) => {
       return jsonResponse({ error: "TMDB did not return that movie." }, 404);
     }
 
+    const certification = await getUsCertification(movie.id as number, accessToken);
     return jsonResponse({
       movie: {
         id: movie.id,
@@ -102,6 +150,7 @@ Deno.serve(async (request) => {
         release_date: movie.release_date ?? "",
         poster_path: movie.poster_path ?? null,
         vote_average: movie.vote_average ?? null,
+        certification,
         runtime: movie.runtime ?? null,
         tagline: movie.tagline ?? "",
         genres: Array.isArray(movie.genres)

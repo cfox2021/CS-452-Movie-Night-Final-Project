@@ -5,13 +5,16 @@
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="theme-color" content="#111827" />
     <title>Movie Night</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Fredoka:wght@500;600;700&display=swap" rel="stylesheet" />
     <link rel="stylesheet" href="./styles.css" />
   </head>
   <body>
     <main class="page-shell">
       <header class="site-header">
         <p class="eyebrow">A better way to pick movie night</p>
-        <h1>Movie Night</h1>
+        <h1 class="site-title">Movie Night</h1>
         <p class="intro">Keep your own watch history and make plans with your group.</p>
       </header>
 
@@ -35,6 +38,19 @@
           <section id="profile-section" class="profile-section" aria-labelledby="profile-heading" hidden>
             <h3 id="profile-heading">Profile and settings</h3>
             <p id="profile-status" class="status" role="status" aria-live="polite"></p>
+            <section class="profile-extras profile-picture-section" aria-labelledby="profile-picture-heading">
+              <h4 id="profile-picture-heading">Profile picture</h4>
+              <div class="profile-picture-editor">
+                <div id="profile-picture-preview" class="profile-avatar profile-avatar-large" aria-label="Profile picture preview"></div>
+                <div class="profile-picture-controls">
+                  <label for="profile-picture-file">Profile picture</label>
+                  <input id="profile-picture-file" type="file" accept="image/jpeg,image/png,image/webp" />
+                  <p class="field-help">JPG, PNG, or WebP; maximum 5 MB.</p>
+                  <button id="upload-profile-picture" type="button">Upload picture</button>
+                  <p id="profile-picture-status" class="status" role="status" aria-live="polite"></p>
+                </div>
+              </div>
+            </section>
             <form id="profile-form" class="form-stack">
               <label for="display-name">Display name</label>
               <input
@@ -47,7 +63,32 @@
                 aria-describedby="display-name-help"
                 required
               />
-              <p id="display-name-help" class="field-help">This is how friends can find you. Choose 2 to 40 characters.</p>
+              <p id="display-name-help" class="field-help">This is the name group members see. Choose 2 to 40 characters.</p>
+              <label for="handle">Unique handle</label>
+              <input
+                id="handle"
+                name="handle"
+                type="text"
+                minlength="3"
+                maxlength="21"
+                pattern="@?[A-Za-z0-9_]{3,20}"
+                autocapitalize="none"
+                autocomplete="username"
+                aria-describedby="handle-help"
+                required
+              />
+              <p id="handle-help" class="field-help">Use 3 to 20 letters, numbers, or underscores. Friends use your handle to invite you.</p>
+              <div class="favorite-movie-editor">
+                <h4>Favorite movie</h4>
+                <p id="favorite-movie-current" class="field-help">No favorite movie selected.</p>
+                <div id="favorite-movie-search-controls" class="search-form">
+                  <label class="visually-hidden" for="favorite-movie-query">Search for a favorite movie</label>
+                  <input id="favorite-movie-query" type="search" minlength="2" maxlength="100" placeholder="Search movie titles" />
+                  <button id="favorite-movie-search-button" type="button">Search</button>
+                </div>
+                <p id="favorite-movie-status" class="status" role="status" aria-live="polite"></p>
+                <div id="favorite-movie-results" class="favorite-movie-results"></div>
+              </div>
               <label for="default-page">Default page after sign-in</label>
               <select id="default-page" name="default-page">
                 <option value="account">Account</option>
@@ -60,6 +101,11 @@
                 <option value="" disabled selected>Choose a time zone</option>
               </select>
               <p class="field-help">Movie night dates use this time zone. Choose an IANA zone such as America/Denver.</p>
+              <label class="content-preference-option" for="allow-mature-content">
+                <input id="allow-mature-content" name="allow-mature-content" type="checkbox" />
+                Include R, mature, and unrated movies
+              </label>
+              <p class="field-help">By default, movie search and group suggestions show U.S. G, PG, and PG-13 titles. This setting also includes R and unrated titles.</p>
               <button id="save-profile" type="submit">Save account settings</button>
             </form>
             <button id="sign-out" class="secondary-button" type="button">Sign out</button>
@@ -82,16 +128,33 @@
 
         <section id="watch-history-section" class="card watch-history-section" aria-labelledby="watch-history-heading">
           <h2 id="watch-history-heading">My watch history</h2>
-          <p class="field-help">Only you can see your logged movies, ratings, and reviews.</p>
+          <p class="field-help">People who currently share a group with you can view your watch history and reviews.</p>
+          <p class="field-help">Each movie appears once with its latest watch date. Select “View dates and edit” to add a watch date without a new review, or edit a previous rating or review.</p>
+          <form id="watch-history-search-form" class="search-form history-search-form">
+            <label class="visually-hidden" for="watch-history-search">Search your watch history</label>
+            <input id="watch-history-search" type="search" maxlength="100" placeholder="Search your watched movies" />
+            <button type="submit">Search</button>
+          </form>
           <p id="watch-history-status" class="status" role="status" aria-live="polite"></p>
           <div id="watch-history-list" class="watch-history-list"></div>
+          <nav id="watch-history-pagination" class="history-pagination" aria-label="Your watch history pages" hidden>
+            <button id="watch-history-previous" class="secondary-button" type="button">Previous</button>
+            <span id="watch-history-page-label"></span>
+            <button id="watch-history-next" class="secondary-button" type="button">Next</button>
+          </nav>
         </section>
       </section>
 
       <section id="page-groups" class="tab-panel" role="tabpanel" aria-labelledby="tab-groups" tabindex="0" hidden>
         <section id="groups-section" class="card groups-section" aria-labelledby="groups-heading">
-          <h2 id="groups-heading">Groups and movie nights</h2>
-          <p class="field-help">Create a group and invite friends by their display name.</p>
+          <h2 id="groups-heading">Groups, movie nights, and chat</h2>
+          <p class="field-help">Choose a group to plan movie nights and chat. Invite friends by their unique handle.</p>
+          <div class="group-selector-wrap">
+            <label for="group-selector">View group</label>
+            <select id="group-selector" aria-label="Choose a group to view">
+              <option value="">No groups yet</option>
+            </select>
+          </div>
           <form id="create-group-form" class="form-stack group-create-form">
             <label for="group-name">New group name</label>
             <input id="group-name" name="name" type="text" minlength="2" maxlength="60" required />
@@ -100,6 +163,7 @@
           <p id="groups-status" class="status" role="status" aria-live="polite"></p>
           <div id="groups-list" class="groups-list"></div>
 
+          <div id="group-invite-area" class="group-invite-area"></div>
           <div class="group-invitations">
             <h3>Invitations for you</h3>
             <p id="invitations-status" class="status" role="status" aria-live="polite"></p>
@@ -118,14 +182,78 @@
           <h3>Log that you watched it</h3>
           <label for="watched-date">Watched on</label>
           <input id="watched-date" name="watched-date" type="date" required />
-          <label for="movie-rating">Your rating <span class="field-help">(optional, 0 to 10)</span></label>
-          <input id="movie-rating" name="rating" type="number" min="0" max="10" step="0.5" placeholder="Leave blank for no rating" />
+          <div id="rating-editor-fields">
+          <span id="movie-rating-label">Your rating <span class="field-help">(optional, up to five stars)</span></span>
+          <div id="movie-rating-stars" class="star-rating" role="group" aria-labelledby="movie-rating-label" aria-describedby="movie-rating-value">
+            <button class="star-rating-button" type="button" data-star-index="0" aria-label="1 star; click the left half for half a star" aria-pressed="false"><span class="star-rating-star">★</span></button>
+            <button class="star-rating-button" type="button" data-star-index="1" aria-label="2 stars; click the left half for one and a half stars" aria-pressed="false"><span class="star-rating-star">★</span></button>
+            <button class="star-rating-button" type="button" data-star-index="2" aria-label="3 stars; click the left half for two and a half stars" aria-pressed="false"><span class="star-rating-star">★</span></button>
+            <button class="star-rating-button" type="button" data-star-index="3" aria-label="4 stars; click the left half for three and a half stars" aria-pressed="false"><span class="star-rating-star">★</span></button>
+            <button class="star-rating-button" type="button" data-star-index="4" aria-label="5 stars; click the left half for four and a half stars" aria-pressed="false"><span class="star-rating-star">★</span></button>
+          </div>
+          <output id="movie-rating-value" class="star-rating-value" aria-live="polite">Not rated</output>
+          <button id="clear-movie-rating" class="secondary-button star-rating-clear" type="button">Clear rating</button>
+          <input id="movie-rating" name="rating" type="hidden" value="" />
+          </div>
+          <div id="review-editor-fields">
           <label for="movie-review">Your review <span class="field-help">(optional)</span></label>
           <textarea id="movie-review" name="review" maxlength="5000" rows="4" placeholder="What did you think?"></textarea>
+          </div>
           <p class="field-help">One entry per movie per date. Saving again for the same date updates that entry.</p>
           <button id="save-viewing" type="submit">Save to watch history</button>
           <p id="viewing-status" class="status" role="status" aria-live="polite"></p>
         </form>
+      </dialog>
+
+      <dialog id="leader-transfer-dialog" class="movie-dialog leader-transfer-dialog" aria-labelledby="leader-transfer-heading">
+        <div class="dialog-header">
+          <h2 id="leader-transfer-heading">Transfer group leadership?</h2>
+          <button id="cancel-leader-transfer" class="dialog-close" type="button">Keep me as Leader</button>
+        </div>
+        <p id="leader-transfer-explanation" class="field-help"></p>
+        <p id="leader-transfer-status" class="status" role="status" aria-live="polite"></p>
+        <button id="confirm-leader-transfer" type="button">Transfer leadership</button>
+      </dialog>
+
+      <dialog id="profile-viewer-dialog" class="movie-dialog profile-viewer-dialog" aria-labelledby="profile-viewer-heading">
+        <div class="dialog-header">
+          <h2 id="profile-viewer-heading">Member profile</h2>
+          <button id="close-profile-viewer" class="dialog-close" type="button">Close</button>
+        </div>
+        <div id="profile-viewer-summary" class="profile-viewer-summary"></div>
+        <section class="profile-viewer-reviews" aria-labelledby="profile-viewer-reviews-heading">
+          <h3 id="profile-viewer-reviews-heading">Watch history &amp; reviews</h3>
+          <form id="profile-review-search-form" class="search-form">
+            <label class="visually-hidden" for="profile-review-search">Search watch history by movie</label>
+            <input id="profile-review-search" type="search" maxlength="100" placeholder="Search watch history by movie" />
+            <button type="submit">Search</button>
+          </form>
+          <p id="profile-viewer-status" class="status" role="status" aria-live="polite"></p>
+          <div id="profile-viewer-review-list" class="profile-review-list"></div>
+          <nav id="profile-viewer-pagination" class="history-pagination" aria-label="Member watch history pages" hidden>
+            <button id="profile-viewer-previous" class="secondary-button" type="button">Previous</button>
+            <span id="profile-viewer-page-label"></span>
+            <button id="profile-viewer-next" class="secondary-button" type="button">Next</button>
+          </nav>
+        </section>
+      </dialog>
+
+      <dialog id="group-reviews-dialog" class="movie-dialog group-reviews-dialog" aria-labelledby="group-reviews-heading">
+        <div class="dialog-header">
+          <h2 id="group-reviews-heading">What your groups think</h2>
+          <button id="close-group-reviews" class="dialog-close" type="button">Close</button>
+        </div>
+        <p id="group-reviews-status" class="status" role="status" aria-live="polite"></p>
+        <div id="group-reviews-list" class="profile-review-list"></div>
+      </dialog>
+
+      <dialog id="movie-night-attendees-dialog" class="movie-dialog movie-night-attendees-dialog" aria-labelledby="movie-night-attendees-heading">
+        <div class="dialog-header">
+          <h2 id="movie-night-attendees-heading">Attending members</h2>
+          <button id="close-movie-night-attendees" class="dialog-close" type="button">Close</button>
+        </div>
+        <p id="movie-night-attendees-status" class="status" role="status" aria-live="polite"></p>
+        <div id="movie-night-attendees-list" class="movie-night-attendees-list"></div>
       </dialog>
 
       <section id="credits" class="credits" aria-labelledby="credits-heading">
@@ -134,7 +262,7 @@
         <a href="https://www.themoviedb.org/" target="_blank" rel="noreferrer">The Movie Database (TMDB)</a>
       </section>
 
-      <footer class="site-footer">Your watch history and reviews are private to you.</footer>
+      <footer class="site-footer">Your watch history and reviews are visible to people who currently share a group with you.</footer>
     </main>
 
     <script type="module" src="./app.js"></script>

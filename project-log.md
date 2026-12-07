@@ -20,4 +20,9 @@ Project: Movie-night planner and watch tracker
 | 2026-11-30 | Sorted and collapsed movie nights, added past-night archiving and member completion, and added a saved time-zone setting.                     |      [1.5] |
 | 2026-12-01 | added a group choice that members can finalize or change before the movie night starts.                                                       |        [1] |
 | 2026-12-06 | Fixed the cleanup migration order so it removes the dependent RLS policy before dropping the selected-movie column.                           |      [0.5] |
-| **Total**  |                                                                                                                                               | **[19.5]** |
+| 2026-12-06 | Changes to voting system and other bug fixes                                                                                                  |      [1.5] |
+| 2026-12-06 | Updated visuals of the site                                                                                                                   |        [1] |
+| 2026-12-06 | Updated layout for past movie nights and added ability to update or cancel an upcoming movie night.                                           |        [1] |
+| 2026-12-06 | Added group chat, roles, and added various other small features                                                                               |        [2] |
+| 2026-12-06 | Added lots of small improvements                                                                                                              |      [2.5] |
+| **Total**  |                                                                                                                                               | **[27.5]** |
