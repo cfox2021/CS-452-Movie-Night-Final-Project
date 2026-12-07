@@ -15,54 +15,118 @@
         <p class="intro">Keep your own watch history and make plans with your group.</p>
       </header>
 
-      <section class="card" aria-labelledby="account-heading">
-        <h2 id="account-heading">Your account</h2>
-        <p id="status" class="status" role="status" aria-live="polite"></p>
+      <nav id="page-tabs" class="page-tabs" role="tablist" aria-label="Main pages" hidden>
+        <button id="tab-account" class="page-tab" type="button" role="tab" aria-controls="page-account" aria-selected="true" data-page-tab="account">Account</button>
+        <button id="tab-movies" class="page-tab" type="button" role="tab" aria-controls="page-movies" aria-selected="false" data-page-tab="movies" tabindex="-1">Movies</button>
+        <button id="tab-groups" class="page-tab" type="button" role="tab" aria-controls="page-groups" aria-selected="false" data-page-tab="groups" tabindex="-1">Groups</button>
+      </nav>
 
-        <form id="login-form" class="form-stack">
-          <label for="email">Email address</label>
-          <input id="email" name="email" type="email" autocomplete="email" required />
-          <button type="submit">Send me a sign-in link</button>
-        </form>
+      <section id="page-account" class="tab-panel" role="tabpanel" aria-labelledby="tab-account" tabindex="0">
+        <section class="card" aria-labelledby="account-heading">
+          <h2 id="account-heading">Your account</h2>
+          <p id="status" class="status" role="status" aria-live="polite"></p>
 
-        <section id="profile-section" class="profile-section" aria-labelledby="profile-heading" hidden>
-          <h3 id="profile-heading">Your profile</h3>
-          <p id="profile-status" class="status" role="status" aria-live="polite"></p>
-          <form id="profile-form" class="form-stack">
-            <label for="display-name">Display name</label>
-            <input
-              id="display-name"
-              name="display-name"
-              type="text"
-              minlength="2"
-              maxlength="40"
-              autocomplete="nickname"
-              aria-describedby="display-name-help"
-              required
-            />
-            <p id="display-name-help" class="field-help">This is how friends can find you. Choose 2 to 40 characters.</p>
-            <button id="save-profile" type="submit">Save display name</button>
+          <form id="login-form" class="form-stack">
+            <label for="email">Email address</label>
+            <input id="email" name="email" type="email" autocomplete="email" required />
+            <button id="send-link" type="submit">Send me a sign-in link</button>
           </form>
-          <button id="sign-out" class="secondary-button" type="button">Sign out</button>
+
+          <section id="profile-section" class="profile-section" aria-labelledby="profile-heading" hidden>
+            <h3 id="profile-heading">Profile and settings</h3>
+            <p id="profile-status" class="status" role="status" aria-live="polite"></p>
+            <form id="profile-form" class="form-stack">
+              <label for="display-name">Display name</label>
+              <input
+                id="display-name"
+                name="display-name"
+                type="text"
+                minlength="2"
+                maxlength="40"
+                autocomplete="nickname"
+                aria-describedby="display-name-help"
+                required
+              />
+              <p id="display-name-help" class="field-help">This is how friends can find you. Choose 2 to 40 characters.</p>
+              <label for="default-page">Default page after sign-in</label>
+              <select id="default-page" name="default-page">
+                <option value="account">Account</option>
+                <option value="movies">Movies</option>
+                <option value="groups">Groups</option>
+              </select>
+              <p class="field-help">You can still switch pages any time using the tabs.</p>
+              <label for="time-zone">Time zone</label>
+              <select id="time-zone" name="time-zone" required>
+                <option value="" disabled selected>Choose a time zone</option>
+              </select>
+              <p class="field-help">Movie night dates use this time zone. Choose an IANA zone such as America/Denver.</p>
+              <button id="save-profile" type="submit">Save account settings</button>
+            </form>
+            <button id="sign-out" class="secondary-button" type="button">Sign out</button>
+          </section>
         </section>
       </section>
 
-      <section id="movie-search-section" class="card movie-search-section" aria-labelledby="movie-search-heading" hidden>
-        <h2 id="movie-search-heading">Find a movie</h2>
-        <p class="field-help">Search TMDB for a movie, then open its details.</p>
-        <form id="movie-search-form" class="search-form">
-          <label class="visually-hidden" for="movie-query">Movie title</label>
-          <input id="movie-query" name="query" type="search" minlength="2" maxlength="100" placeholder="Search movie titles" required />
-          <button id="movie-search-button" type="submit">Search</button>
+      <section id="page-movies" class="tab-panel" role="tabpanel" aria-labelledby="tab-movies" tabindex="0" hidden>
+        <section id="movie-search-section" class="card movie-search-section" aria-labelledby="movie-search-heading">
+          <h2 id="movie-search-heading">Find a movie</h2>
+          <p class="field-help">Search TMDB for a movie, then open its details.</p>
+          <form id="movie-search-form" class="search-form">
+            <label class="visually-hidden" for="movie-query">Movie title</label>
+            <input id="movie-query" name="query" type="search" minlength="2" maxlength="100" placeholder="Search movie titles" required />
+            <button id="movie-search-button" type="submit">Search</button>
+          </form>
+          <p id="movie-search-status" class="status" role="status" aria-live="polite"></p>
+          <div id="movie-results" class="movie-results"></div>
+        </section>
+
+        <section id="watch-history-section" class="card watch-history-section" aria-labelledby="watch-history-heading">
+          <h2 id="watch-history-heading">My watch history</h2>
+          <p class="field-help">Only you can see your logged movies, ratings, and reviews.</p>
+          <p id="watch-history-status" class="status" role="status" aria-live="polite"></p>
+          <div id="watch-history-list" class="watch-history-list"></div>
+        </section>
+      </section>
+
+      <section id="page-groups" class="tab-panel" role="tabpanel" aria-labelledby="tab-groups" tabindex="0" hidden>
+        <section id="groups-section" class="card groups-section" aria-labelledby="groups-heading">
+          <h2 id="groups-heading">Groups and movie nights</h2>
+          <p class="field-help">Create a group and invite friends by their display name.</p>
+          <form id="create-group-form" class="form-stack group-create-form">
+            <label for="group-name">New group name</label>
+            <input id="group-name" name="name" type="text" minlength="2" maxlength="60" required />
+            <button id="create-group-button" type="submit">Create group</button>
+          </form>
+          <p id="groups-status" class="status" role="status" aria-live="polite"></p>
+          <div id="groups-list" class="groups-list"></div>
+
+          <div class="group-invitations">
+            <h3>Invitations for you</h3>
+            <p id="invitations-status" class="status" role="status" aria-live="polite"></p>
+            <div id="invitations-list" class="invitations-list"></div>
+          </div>
+        </section>
+      </section>
+
+      <dialog id="movie-detail-dialog" class="movie-dialog" aria-labelledby="movie-dialog-heading">
+        <div class="dialog-header">
+          <h2 id="movie-dialog-heading">Movie details</h2>
+          <button id="close-movie-detail" class="dialog-close" type="button" aria-label="Close movie details">Close</button>
+        </div>
+        <div id="movie-detail-content" class="movie-detail-content" role="status" aria-live="polite"></div>
+        <form id="viewing-form" class="viewing-form">
+          <h3>Log that you watched it</h3>
+          <label for="watched-date">Watched on</label>
+          <input id="watched-date" name="watched-date" type="date" required />
+          <label for="movie-rating">Your rating <span class="field-help">(optional, 0 to 10)</span></label>
+          <input id="movie-rating" name="rating" type="number" min="0" max="10" step="0.5" placeholder="Leave blank for no rating" />
+          <label for="movie-review">Your review <span class="field-help">(optional)</span></label>
+          <textarea id="movie-review" name="review" maxlength="5000" rows="4" placeholder="What did you think?"></textarea>
+          <p class="field-help">One entry per movie per date. Saving again for the same date updates that entry.</p>
+          <button id="save-viewing" type="submit">Save to watch history</button>
+          <p id="viewing-status" class="status" role="status" aria-live="polite"></p>
         </form>
-        <p id="movie-search-status" class="status" role="status" aria-live="polite"></p>
-        <div id="movie-results" class="movie-results"></div>
-
-        <section id="movie-detail" class="movie-detail" aria-labelledby="movie-detail-heading" hidden>
-          <div id="movie-detail-content"></div>
-          <button id="close-movie-detail" class="secondary-button" type="button">Close details</button>
-        </section>
-      </section>
+      </dialog>
 
       <section id="credits" class="credits" aria-labelledby="credits-heading">
         <h2 id="credits-heading">Credits</h2>
