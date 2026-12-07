@@ -530,22 +530,41 @@ async function searchMoviesForNight(movieNightId, query, resultsElement, statusE
   }
 }
 
-async function castVote(suggestionId, voteValue, statusElement, button) {
+async function toggleVote(suggestionId, alreadyVoted, statusElement, button) {
   const userId = activeUserId;
   if (!userId) return;
 
   button.disabled = true;
-  const { error } = await supabase.from("votes").upsert(
-    { suggestion_id: suggestionId, user_id: userId, vote_value: voteValue },
-    { onConflict: "suggestion_id,user_id" },
-  );
+  statusElement.textContent = alreadyVoted ? "Removing your vote..." : "Recording your vote...";
+  try {
+    if (alreadyVoted) {
+      const { data, error } = await supabase
+        .from("votes")
+        .delete()
+        .eq("suggestion_id", suggestionId)
+        .eq("user_id", userId)
+        .select("suggestion_id")
+        .maybeSingle();
 
-  if (error) {
-    statusElement.textContent = `Could not save your vote: ${error.message}`;
-    button.disabled = false;
-    return;
+      if (error) throw error;
+      if (!data) throw new Error("Your vote was not found. Refresh the group and try again.");
+    } else {
+      const { error } = await supabase.from("votes").insert({
+        suggestion_id: suggestionId,
+        user_id: userId,
+        vote_value: true,
+      });
+      if (error) throw error;
+    }
+
+    if (userId === activeUserId) await loadGroupsAndInvites(userId);
+  } catch (error) {
+    if (userId === activeUserId) {
+      const message = error instanceof Error ? error.message : "database request failed";
+      statusElement.textContent = `Could not update your vote: ${message}`;
+      button.disabled = false;
+    }
   }
-  if (userId === activeUserId) await loadGroupsAndInvites(userId);
 }
 
 async function removeSuggestion(suggestionId, statusElement, button) {
@@ -588,11 +607,9 @@ function movieNightIsPast(night, now = Date.now()) {
   return Number.isFinite(scheduledAt) && now >= scheduledAt + 12 * 60 * 60 * 1000;
 }
 
-function suggestionYesCount(suggestion) {
+function suggestionVoteCount(suggestion) {
   const votes = Array.isArray(suggestion.votes) ? suggestion.votes : [];
-  return 1 + votes.filter(
-    (vote) => vote.user_id !== suggestion.suggested_by && vote.vote_value === true,
-  ).length;
+  return 1 + votes.filter((vote) => vote.user_id !== suggestion.suggested_by).length;
 }
 
 async function markMovieNightFinished(movieNightId, statusElement, button) {
@@ -645,7 +662,7 @@ function renderMovieNight(night) {
   const isPast = movieNightIsPast(night);
   const nightSuggestions = Array.isArray(night.suggestions) ? [...night.suggestions] : [];
   nightSuggestions.sort((first, second) => {
-    const voteDifference = suggestionYesCount(second) - suggestionYesCount(first);
+    const voteDifference = suggestionVoteCount(second) - suggestionVoteCount(first);
     if (voteDifference !== 0) return voteDifference;
 
     const firstTitle = relatedRow(first.movies)?.title ?? "";
@@ -668,7 +685,7 @@ function renderMovieNight(night) {
   suggestions.className = "suggestion-list";
   const rankingNote = document.createElement("p");
   rankingNote.className = "suggestion-order-note field-help";
-  rankingNote.textContent = "Sorted by yes votes; ties are alphabetical. Your group decides what to watch.";
+  rankingNote.textContent = "Sorted by vote count; ties are alphabetical. Your group decides what to watch.";
   content.append(rankingNote);
   if (!nightSuggestions.length) {
     const empty = document.createElement("p");
@@ -689,13 +706,10 @@ function renderMovieNight(night) {
     const movieTitle = document.createElement("h5");
     movieTitle.textContent = movie.title;
     const votes = Array.isArray(suggestion.votes) ? suggestion.votes : [];
-    const otherVotes = votes.filter((vote) => vote.user_id !== suggestion.suggested_by);
-    const yesCount = suggestionYesCount(suggestion);
-    const noCount = otherVotes.filter((vote) => vote.vote_value === false).length;
-    const totalVotes = 1 + otherVotes.length;
+    const totalVotes = suggestionVoteCount(suggestion);
     const voteSummary = document.createElement("p");
     voteSummary.className = "vote-summary";
-    voteSummary.textContent = `${yesCount} yes · ${noCount} no · ${totalVotes} vote${totalVotes === 1 ? "" : "s"}`;
+    voteSummary.textContent = `${totalVotes} vote${totalVotes === 1 ? "" : "s"}`;
 
     const ownVote = votes.find((vote) => vote.user_id === activeUserId);
     const voteStatus = document.createElement("p");
@@ -703,13 +717,13 @@ function renderMovieNight(night) {
     if (suggestion.suggested_by === activeUserId) {
       const ownSuggestionNote = document.createElement("p");
       ownSuggestionNote.className = "own-suggestion-note";
-      ownSuggestionNote.textContent = "Your suggestion; your yes vote is included.";
+      ownSuggestionNote.textContent = "Your suggestion; your vote is automatically included.";
       info.append(movieTitle, voteSummary, ownSuggestionNote);
 
-      const hasOtherYesVote = votes.some(
+      const hasOtherVote = votes.some(
         (vote) => vote.user_id !== suggestion.suggested_by && vote.vote_value === true,
       );
-      if (!hasOtherYesVote && !isPast && night.status === "planning") {
+      if (!hasOtherVote && !isPast && night.status === "planning") {
         const removeButton = document.createElement("button");
         removeButton.type = "button";
         removeButton.className = "remove-suggestion-button secondary-button";
@@ -718,10 +732,10 @@ function renderMovieNight(night) {
           void removeSuggestion(suggestion.id, voteStatus, removeButton);
         });
         info.append(removeButton, voteStatus);
-      } else if (hasOtherYesVote) {
+      } else if (hasOtherVote) {
         const lockedNote = document.createElement("p");
         lockedNote.className = "field-help";
-        lockedNote.textContent = "Another member voted yes, so this suggestion can no longer be removed.";
+        lockedNote.textContent = "Another member voted for this movie, so this suggestion can no longer be removed.";
         info.append(lockedNote);
       } else {
         const closedNote = document.createElement("p");
@@ -739,17 +753,16 @@ function renderMovieNight(night) {
       } else {
         const voteActions = document.createElement("div");
         voteActions.className = "vote-actions";
-        const yesButton = document.createElement("button");
-        yesButton.type = "button";
-        yesButton.textContent = "Yes";
-        if (ownVote?.vote_value === true) yesButton.classList.add("vote-selected");
-        yesButton.addEventListener("click", () => void castVote(suggestion.id, true, voteStatus, yesButton));
-        const noButton = document.createElement("button");
-        noButton.type = "button";
-        noButton.textContent = "No";
-        if (ownVote?.vote_value === false) noButton.classList.add("vote-selected");
-        noButton.addEventListener("click", () => void castVote(suggestion.id, false, voteStatus, noButton));
-        voteActions.append(yesButton, noButton);
+        const voteButton = document.createElement("button");
+        voteButton.type = "button";
+        voteButton.className = "vote-button";
+        voteButton.textContent = "Vote";
+        voteButton.setAttribute("aria-pressed", String(ownVote?.vote_value === true));
+        if (ownVote?.vote_value === true) voteButton.classList.add("vote-selected");
+        voteButton.addEventListener("click", () => {
+          void toggleVote(suggestion.id, ownVote?.vote_value === true, voteStatus, voteButton);
+        });
+        voteActions.append(voteButton);
         info.append(voteActions, voteStatus);
       }
     }
