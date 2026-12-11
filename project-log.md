@@ -25,4 +25,5 @@ Project: Movie-night planner and watch tracker
 | 2026-12-06 | Updated layout for past movie nights and added ability to update or cancel an upcoming movie night.                                           |        [1] |
 | 2026-12-06 | Added group chat, roles, and added various other small features                                                                               |        [2] |
 | 2026-12-06 | Added lots of small improvements                                                                                                              |      [2.5] |
-| **Total**  |                                                                                                                                               | **[27.5]** |
+| 2026-12-10 | Updated the ui, improved movie night scheduling                                                                                               |        [2] |
+| **Total**  |                                                                                                                                               | **[29.5]** |

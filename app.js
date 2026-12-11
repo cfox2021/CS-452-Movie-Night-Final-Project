@@ -95,6 +95,20 @@ const closeMovieNightAttendeesButton = document.querySelector("#close-movie-nigh
 const movieNightAttendeesHeading = document.querySelector("#movie-night-attendees-heading");
 const movieNightAttendeesStatus = document.querySelector("#movie-night-attendees-status");
 const movieNightAttendeesList = document.querySelector("#movie-night-attendees-list");
+const scheduleMovieNightDialog = document.querySelector("#schedule-movie-night-dialog");
+const scheduleMovieNightHeading = document.querySelector("#schedule-movie-night-heading");
+const scheduleMovieNightForm = document.querySelector("#schedule-movie-night-form");
+const scheduleMovieNightName = document.querySelector("#schedule-movie-night-name");
+const scheduleMovieNightTime = document.querySelector("#schedule-movie-night-time");
+const scheduleMovieNightTimeZone = document.querySelector("#schedule-movie-night-time-zone");
+const scheduleMovieNightLocationFields = document.querySelector("#schedule-movie-night-location-fields");
+const scheduleMovieNightLimitFields = document.querySelector("#schedule-movie-night-limit-fields");
+const scheduleMovieNightStatus = document.querySelector("#schedule-movie-night-status");
+const submitScheduleMovieNightButton = document.querySelector("#submit-schedule-movie-night");
+const closeScheduleMovieNightButton = document.querySelector("#close-schedule-movie-night");
+const cancelScheduleMovieNightButton = document.querySelector("#cancel-schedule-movie-night");
+let scheduleMovieNightLocation = null;
+let scheduleMovieNightLimit = null;
 
 let activeUserId = null;
 let profileLoadVersion = 0;
@@ -1352,7 +1366,44 @@ function createMovieNightLocationFields(initial = {}) {
   return { fieldset, virtualInput, locationNameInput, addressInput, updateVisibility };
 }
 
-async function createMovieNight(groupId, title, scheduledFor, location, statusElement, button) {
+function createMovieNightSuggestionLimitField(initialLimit = null) {
+  const field = document.createElement("div");
+  field.className = "movie-night-suggestion-limit";
+  const label = document.createElement("label");
+  const select = document.createElement("select");
+  select.setAttribute("aria-label", "Maximum suggestions per member for this movie night");
+  select.append(new Option("Unlimited", ""));
+  for (let limit = 1; limit <= 20; limit += 1) {
+    select.append(new Option(String(limit), String(limit)));
+  }
+  select.value = initialLimit === null ? "" : String(initialLimit);
+  label.append("Maximum suggestions per member", select);
+  const help = document.createElement("p");
+  help.className = "field-help";
+  help.textContent = "This limit applies only to this movie night.";
+  field.append(label, help);
+  return { field, select };
+}
+
+function openScheduleMovieNightDialog(group, canManage) {
+  scheduleMovieNightForm.reset();
+  scheduleMovieNightDialog.dataset.groupId = group.id;
+  scheduleMovieNightDialog.dataset.canManage = String(canManage);
+  scheduleMovieNightHeading.textContent = `Schedule a movie night for ${group.name}`;
+  scheduleMovieNightTimeZone.textContent = `Date and time use ${activeTimeZone}. Leave the date blank for an unscheduled night.`;
+  scheduleMovieNightLocationFields.replaceChildren();
+  scheduleMovieNightLimitFields.replaceChildren();
+  scheduleMovieNightLocation = canManage ? createMovieNightLocationFields() : null;
+  scheduleMovieNightLimit = canManage ? createMovieNightSuggestionLimitField() : null;
+  if (scheduleMovieNightLocation) scheduleMovieNightLocationFields.append(scheduleMovieNightLocation.fieldset);
+  if (scheduleMovieNightLimit) scheduleMovieNightLimitFields.append(scheduleMovieNightLimit.field);
+  scheduleMovieNightStatus.textContent = "";
+  submitScheduleMovieNightButton.disabled = false;
+  scheduleMovieNightDialog.showModal();
+  scheduleMovieNightName.focus();
+}
+
+async function createMovieNight(groupId, title, scheduledFor, settings, statusElement, button) {
   const userId = activeUserId;
   if (!userId) {
     statusElement.textContent = "Sign in before creating a movie night.";
@@ -1368,9 +1419,10 @@ async function createMovieNight(groupId, title, scheduledFor, location, statusEl
       title,
       scheduled_for: scheduledFor,
       status: "planning",
-      is_virtual: location?.isVirtual ?? false,
-      location_name: location?.isVirtual ? null : location?.locationName || null,
-      location_address: location?.isVirtual ? null : location?.locationAddress || null,
+      is_virtual: settings?.isVirtual ?? false,
+      location_name: settings?.isVirtual ? null : settings?.locationName || null,
+      location_address: settings?.isVirtual ? null : settings?.locationAddress || null,
+      max_suggestions_per_member: settings?.maxSuggestionsPerMember ?? null,
     });
 
     if (error) {
@@ -1380,6 +1432,7 @@ async function createMovieNight(groupId, title, scheduledFor, location, statusEl
     if (userId !== activeUserId) return;
 
     statusElement.textContent = `Created ${title}.`;
+    scheduleMovieNightDialog.close();
     await loadGroupsAndInvites(userId);
   } catch (error) {
     if (userId === activeUserId) {
@@ -1391,7 +1444,7 @@ async function createMovieNight(groupId, title, scheduledFor, location, statusEl
   }
 }
 
-async function updateMovieNight(movieNightId, title, scheduledFor, location, statusElement, button) {
+async function updateMovieNight(movieNightId, title, scheduledFor, settings, statusElement, button) {
   const userId = activeUserId;
   if (!userId) return;
 
@@ -1403,9 +1456,10 @@ async function updateMovieNight(movieNightId, title, scheduledFor, location, sta
       .update({
         title,
         scheduled_for: scheduledFor,
-        is_virtual: location?.isVirtual ?? false,
-        location_name: location?.isVirtual ? null : location?.locationName || null,
-        location_address: location?.isVirtual ? null : location?.locationAddress || null,
+        is_virtual: settings?.isVirtual ?? false,
+        location_name: settings?.isVirtual ? null : settings?.locationName || null,
+        location_address: settings?.isVirtual ? null : settings?.locationAddress || null,
+        max_suggestions_per_member: settings?.maxSuggestionsPerMember ?? null,
       })
       .eq("id", movieNightId)
       .select("id")
@@ -1740,7 +1794,8 @@ function openMovieNightAttendees(night) {
   movieNightAttendeesDialog.showModal();
 }
 
-function renderMovieNight(night, canManage = false, maxSuggestionsPerMember = null) {
+function renderMovieNight(night, canManage = false) {
+  const maxSuggestionsPerMember = night.max_suggestions_per_member ?? null;
   const card = document.createElement("details");
   card.className = "movie-night-card";
   card.open = expandedMovieNightIds.has(night.id);
@@ -1882,6 +1937,7 @@ function renderMovieNight(night, canManage = false, maxSuggestionsPerMember = nu
       locationName: night.location_name,
       locationAddress: night.location_address,
     });
+    const suggestionLimitFields = createMovieNightSuggestionLimitField(maxSuggestionsPerMember);
     const saveButton = document.createElement("button");
     saveButton.type = "submit";
     saveButton.textContent = "Save changes";
@@ -1908,6 +1964,7 @@ function renderMovieNight(night, canManage = false, maxSuggestionsPerMember = nu
       locationFields.locationNameInput.value = night.location_name ?? "";
       locationFields.addressInput.value = night.location_address ?? "";
       locationFields.updateVisibility();
+      suggestionLimitFields.select.value = maxSuggestionsPerMember === null ? "" : String(maxSuggestionsPerMember);
       editStatus.textContent = "";
     });
     editForm.addEventListener("submit", (event) => {
@@ -1931,6 +1988,9 @@ function renderMovieNight(night, canManage = false, maxSuggestionsPerMember = nu
         isVirtual: locationFields.virtualInput.checked,
         locationName: locationFields.locationNameInput.value.trim(),
         locationAddress: locationFields.addressInput.value.trim(),
+        maxSuggestionsPerMember: suggestionLimitFields.select.value === ""
+          ? null
+          : Number(suggestionLimitFields.select.value),
       }, editStatus, saveButton);
     });
     cancelButton.addEventListener("click", () => {
@@ -1944,7 +2004,7 @@ function renderMovieNight(night, canManage = false, maxSuggestionsPerMember = nu
       }
     });
 
-    editForm.append(titleInput, timeInput, timeZoneHelp, locationFields.fieldset, saveButton, closeEditButton, editStatus);
+    editForm.append(titleInput, timeInput, timeZoneHelp, locationFields.fieldset, suggestionLimitFields.field, saveButton, closeEditButton, editStatus);
     management.append(editButton, cancelButton, deleteButton, editForm);
     content.append(management);
   }
@@ -1962,12 +2022,12 @@ function renderMovieNight(night, canManage = false, maxSuggestionsPerMember = nu
     suggestions.append(empty);
   }
 
-  if (maxSuggestionsPerMember !== null) {
-    const limitNote = document.createElement("p");
-    limitNote.className = "field-help suggestion-limit-note";
-    limitNote.textContent = `Your suggestions: ${ownSuggestionCount} of ${maxSuggestionsPerMember} for this movie night.`;
-    content.append(limitNote);
-  }
+  const limitNote = document.createElement("p");
+  limitNote.className = "field-help suggestion-limit-note";
+  limitNote.textContent = maxSuggestionsPerMember === null
+    ? `Your suggestions: ${ownSuggestionCount}; no limit for this movie night.`
+    : `Your suggestions: ${ownSuggestionCount} of ${maxSuggestionsPerMember} for this movie night.`;
+  content.append(limitNote);
 
   for (const suggestion of nightSuggestions) {
     const movie = relatedRow(suggestion.movies);
@@ -2160,7 +2220,7 @@ function stopGroupChatSubscription() {
   }
 }
 
-function appendPaginatedMovieNights(list, nights, sectionState, pageKey, emptyMessage, canManage, maxSuggestionsPerMember = null) {
+function appendPaginatedMovieNights(list, nights, sectionState, pageKey, emptyMessage, canManage) {
   if (!nights.length) {
     const empty = document.createElement("p");
     empty.className = "field-help";
@@ -2174,7 +2234,7 @@ function appendPaginatedMovieNights(list, nights, sectionState, pageKey, emptyMe
   const currentPage = sectionState[pageKey];
   const firstIndex = currentPage * movieNightsPerPage;
   for (const night of nights.slice(firstIndex, firstIndex + movieNightsPerPage)) {
-    list.append(renderMovieNight(night, canManage(night), maxSuggestionsPerMember));
+    list.append(renderMovieNight(night, canManage(night)));
   }
 
   if (pageCount < 2) return;
@@ -2727,113 +2787,7 @@ function renderGroups(memberships) {
     card.append(groupTabs, movieNightsPanel, chatPanel);
     selectGroupTab(viewState.tab);
 
-    const suggestionLimit = group.max_suggestions_per_member ?? null;
-    const suggestionLimitForm = document.createElement("form");
-    suggestionLimitForm.className = "group-suggestion-limit-form";
-    const suggestionLimitLabel = document.createElement("label");
-    suggestionLimitLabel.textContent = "Maximum suggestions per member, per movie night";
-    const suggestionLimitSelect = document.createElement("select");
-    suggestionLimitSelect.setAttribute("aria-label", "Maximum suggestions per member for this group");
-    suggestionLimitSelect.append(new Option("Unlimited", ""));
-    for (let limit = 1; limit <= 20; limit += 1) {
-      suggestionLimitSelect.append(new Option(String(limit), String(limit)));
-    }
-    suggestionLimitSelect.value = suggestionLimit === null ? "" : String(suggestionLimit);
-    const suggestionLimitHelp = document.createElement("p");
-    suggestionLimitHelp.className = "field-help";
-    suggestionLimitHelp.textContent = suggestionLimit === null
-      ? "There is currently no group-wide suggestion limit."
-      : `Each member can have up to ${suggestionLimit} active suggestions in each movie night.`;
-    suggestionLimitForm.append(suggestionLimitLabel, suggestionLimitSelect);
-    if (membership.role === "leader") {
-      const saveLimitButton = document.createElement("button");
-      saveLimitButton.type = "submit";
-      saveLimitButton.textContent = "Save suggestion limit";
-      const suggestionLimitStatus = document.createElement("p");
-      suggestionLimitStatus.className = "status";
-      suggestionLimitStatus.setAttribute("role", "status");
-      suggestionLimitStatus.setAttribute("aria-live", "polite");
-      suggestionLimitForm.addEventListener("submit", async (event) => {
-        event.preventDefault();
-        const userId = activeUserId;
-        if (!userId) return;
-        const rawLimit = suggestionLimitSelect.value;
-        const limit = rawLimit === "" ? null : Number(rawLimit);
-        if (limit !== null && (!Number.isInteger(limit) || limit < 1 || limit > 20)) {
-          suggestionLimitStatus.textContent = "Choose Unlimited or a limit from 1 to 20.";
-          return;
-        }
-        saveLimitButton.disabled = true;
-        suggestionLimitStatus.textContent = "Saving group suggestion limit...";
-        const { error } = await supabase.from("groups")
-          .update({ max_suggestions_per_member: limit })
-          .eq("id", group.id);
-        if (error) {
-          suggestionLimitStatus.textContent = `Could not save suggestion limit: ${error.message}`;
-          saveLimitButton.disabled = false;
-          return;
-        }
-        suggestionLimitStatus.textContent = "Group suggestion limit saved.";
-        if (activeUserId === userId) await loadGroupsAndInvites(userId);
-      });
-      suggestionLimitForm.append(saveLimitButton, suggestionLimitStatus);
-    } else {
-      suggestionLimitSelect.disabled = true;
-    }
-    suggestionLimitForm.append(suggestionLimitHelp);
-    movieNightsPanel.append(suggestionLimitForm);
-
     const canManageNight = () => membership.role === "leader" || membership.role === "admin";
-    const createNightForm = document.createElement("form");
-    createNightForm.className = "create-night-form";
-    const nightName = document.createElement("input");
-    nightName.type = "text";
-    nightName.minLength = 2;
-    nightName.maxLength = 80;
-    nightName.placeholder = "Movie night name";
-    nightName.setAttribute("aria-label", `Name a movie night for ${group.name}`);
-    nightName.required = true;
-    const scheduledFor = document.createElement("input");
-    scheduledFor.type = "datetime-local";
-    scheduledFor.setAttribute("aria-label", `Optional date and time for ${group.name} movie night`);
-    const scheduleTimeZone = document.createElement("p");
-    scheduleTimeZone.className = "night-time-zone field-help";
-    scheduleTimeZone.textContent = `Date and time use ${activeTimeZone}. Set a date to enable finishing and automatic past-night sorting.`;
-    const createLocationFields = canManageNight() ? createMovieNightLocationFields() : null;
-    const createNightButton = document.createElement("button");
-    createNightButton.type = "submit";
-    createNightButton.textContent = "Create movie night";
-    const createNightStatus = document.createElement("p");
-    createNightStatus.className = "night-create-status status";
-    createNightStatus.setAttribute("role", "status");
-    createNightStatus.setAttribute("aria-live", "polite");
-    createNightForm.addEventListener("submit", (event) => {
-      event.preventDefault();
-      const title = nightName.value.trim();
-      if (title.length < 2 || title.length > 80) {
-        createNightStatus.textContent = "Movie night names must be 2 to 80 characters.";
-        return;
-      }
-      const dateValue = scheduledFor.value;
-      const scheduledForIso = dateValue ? dateTimeLocalToIso(dateValue, activeTimeZone) : null;
-      if (dateValue && !scheduledForIso) {
-        createNightStatus.textContent = "That local time is invalid or skipped by a daylight-saving change. Choose another time.";
-        return;
-      }
-      const location = createLocationFields
-        ? {
-          isVirtual: createLocationFields.virtualInput.checked,
-          locationName: createLocationFields.locationNameInput.value.trim(),
-          locationAddress: createLocationFields.addressInput.value.trim(),
-        }
-        : null;
-      void createMovieNight(group.id, title, scheduledForIso, location, createNightStatus, createNightButton);
-    });
-    createNightForm.append(nightName, scheduledFor);
-    if (createLocationFields) createNightForm.append(createLocationFields.fieldset);
-    createNightForm.append(createNightButton, scheduleTimeZone, createNightStatus);
-    movieNightsPanel.append(createNightForm);
-
     const joinedAt = Date.parse(membership.joined_at ?? "");
     const nights = (Array.isArray(group.movie_nights) ? [...group.movie_nights] : [])
       .filter((night) => {
@@ -2862,6 +2816,14 @@ function renderGroups(memberships) {
     const upcomingHeading = document.createElement("h4");
     upcomingHeading.className = "group-nights-heading";
     upcomingHeading.textContent = "Upcoming movie nights";
+    const scheduleNightButton = document.createElement("button");
+    scheduleNightButton.type = "button";
+    scheduleNightButton.className = "schedule-movie-night-button";
+    scheduleNightButton.textContent = "Schedule Movie Night";
+    scheduleNightButton.addEventListener("click", () => openScheduleMovieNightDialog(group, canManageNight()));
+    const upcomingHeader = document.createElement("div");
+    upcomingHeader.className = "movie-night-section-header";
+    upcomingHeader.append(upcomingHeading, scheduleNightButton);
     const upcomingList = document.createElement("div");
     upcomingList.className = "movie-night-list";
     appendPaginatedMovieNights(
@@ -2871,9 +2833,8 @@ function renderGroups(memberships) {
       "upcomingPage",
       nights.length ? "No upcoming movie nights." : "Movie nights scheduled after you joined will appear here.",
       canManageNight,
-      suggestionLimit,
     );
-    upcomingSection.append(upcomingHeading, upcomingList);
+    upcomingSection.append(upcomingHeader, upcomingList);
     movieNightsPanel.append(upcomingSection);
 
     const pastDetails = document.createElement("details");
@@ -2894,7 +2855,6 @@ function renderGroups(memberships) {
       "pastPage",
       "Past movie nights will appear here after they finish.",
       canManageNight,
-      suggestionLimit,
     );
     pastDetails.append(pastSummary, pastList);
     movieNightsPanel.append(pastDetails);
@@ -3001,7 +2961,7 @@ async function loadGroupsAndInvites(userId) {
     const [groupsResult, invitationsResult] = await Promise.all([
       supabase
         .from("group_members")
-        .select("group_id, role, joined_at, groups(id, name, created_by, max_suggestions_per_member, movie_nights(id, group_id, title, scheduled_for, status, created_by, created_at, is_virtual, location_name, location_address, movie_night_rsvps(group_id, user_id, profiles!movie_night_rsvps_user_id_fkey(display_name, handle)), suggestions!suggestions_movie_night_id_fkey(id, movie_tmdb_id, suggested_by, created_at, movies(tmdb_id, title, release_date, poster_path, certification), suggested_by_profile:profiles!suggestions_suggested_by_fkey(display_name, handle), votes(user_id, vote_value))))")
+        .select("group_id, role, joined_at, groups(id, name, created_by, movie_nights(id, group_id, title, scheduled_for, status, created_by, created_at, is_virtual, location_name, location_address, max_suggestions_per_member, movie_night_rsvps(group_id, user_id, profiles!movie_night_rsvps_user_id_fkey(display_name, handle)), suggestions!suggestions_movie_night_id_fkey(id, movie_tmdb_id, suggested_by, created_at, movies(tmdb_id, title, release_date, poster_path, certification), suggested_by_profile:profiles!suggestions_suggested_by_fkey(display_name, handle), votes(user_id, vote_value))))")
         .eq("user_id", userId)
         .order("joined_at", { ascending: true }),
       supabase
@@ -3582,6 +3542,36 @@ groupReviewsDialog.addEventListener("close", () => {
 });
 
 closeMovieNightAttendeesButton.addEventListener("click", () => movieNightAttendeesDialog.close());
+
+closeScheduleMovieNightButton.addEventListener("click", () => scheduleMovieNightDialog.close());
+cancelScheduleMovieNightButton.addEventListener("click", () => scheduleMovieNightDialog.close());
+scheduleMovieNightForm.addEventListener("submit", (event) => {
+  event.preventDefault();
+  const groupId = scheduleMovieNightDialog.dataset.groupId;
+  const canManage = scheduleMovieNightDialog.dataset.canManage === "true";
+  const title = scheduleMovieNightName.value.trim();
+  if (!groupId || title.length < 2 || title.length > 80) {
+    scheduleMovieNightStatus.textContent = "Movie night names must be 2 to 80 characters.";
+    return;
+  }
+  const dateValue = scheduleMovieNightTime.value;
+  const scheduledFor = dateValue ? dateTimeLocalToIso(dateValue, activeTimeZone) : null;
+  if (dateValue && !scheduledFor) {
+    scheduleMovieNightStatus.textContent = "That local time is invalid or skipped by a daylight-saving change. Choose another time.";
+    return;
+  }
+  const settings = canManage
+    ? {
+      isVirtual: scheduleMovieNightLocation?.virtualInput.checked ?? false,
+      locationName: scheduleMovieNightLocation?.locationNameInput.value.trim() ?? "",
+      locationAddress: scheduleMovieNightLocation?.addressInput.value.trim() ?? "",
+      maxSuggestionsPerMember: scheduleMovieNightLimit?.select.value
+        ? Number(scheduleMovieNightLimit.select.value)
+        : null,
+    }
+    : null;
+  void createMovieNight(groupId, title, scheduledFor, settings, scheduleMovieNightStatus, submitScheduleMovieNightButton);
+});
 
 viewingForm.addEventListener("submit", async (event) => {
   event.preventDefault();

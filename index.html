@@ -3,7 +3,7 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <meta name="theme-color" content="#111827" />
+    <meta name="theme-color" content="#0a1020" />
     <title>Movie Night</title>
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -15,7 +15,7 @@
       <header class="site-header">
         <p class="eyebrow">A better way to pick movie night</p>
         <h1 class="site-title">Movie Night</h1>
-        <p class="intro">Keep your own watch history and make plans with your group.</p>
+        <p class="intro">Keep a record of what you watch, then pick something together.</p>
       </header>
 
       <nav id="page-tabs" class="page-tabs" role="tablist" aria-label="Main pages" hidden>
@@ -114,6 +114,10 @@
       </section>
 
       <section id="page-movies" class="tab-panel" role="tabpanel" aria-labelledby="tab-movies" tabindex="0" hidden>
+        <nav class="movies-shortcuts" aria-label="Movies page sections">
+          <a href="#movie-search-section">Find a movie</a>
+          <a href="#watch-history-section">My watch history</a>
+        </nav>
         <section id="movie-search-section" class="card movie-search-section" aria-labelledby="movie-search-heading">
           <h2 id="movie-search-heading">Find a movie</h2>
           <p class="field-help">Search TMDB for a movie, then open its details.</p>
@@ -254,6 +258,27 @@
         </div>
         <p id="movie-night-attendees-status" class="status" role="status" aria-live="polite"></p>
         <div id="movie-night-attendees-list" class="movie-night-attendees-list"></div>
+      </dialog>
+
+      <dialog id="schedule-movie-night-dialog" class="movie-dialog schedule-movie-night-dialog" aria-labelledby="schedule-movie-night-heading">
+        <div class="dialog-header">
+          <h2 id="schedule-movie-night-heading">Schedule movie night</h2>
+          <button id="close-schedule-movie-night" class="dialog-close" type="button">Close</button>
+        </div>
+        <form id="schedule-movie-night-form" class="schedule-movie-night-form">
+          <label for="schedule-movie-night-name">Movie night name</label>
+          <input id="schedule-movie-night-name" type="text" minlength="2" maxlength="80" required />
+          <label for="schedule-movie-night-time">Date and time <span class="field-help">(optional)</span></label>
+          <input id="schedule-movie-night-time" type="datetime-local" />
+          <p id="schedule-movie-night-time-zone" class="field-help"></p>
+          <div id="schedule-movie-night-location-fields"></div>
+          <div id="schedule-movie-night-limit-fields"></div>
+          <div class="schedule-movie-night-actions">
+            <button id="submit-schedule-movie-night" type="submit">Schedule movie night</button>
+            <button id="cancel-schedule-movie-night" class="secondary-button" type="button">Cancel</button>
+          </div>
+          <p id="schedule-movie-night-status" class="status" role="status" aria-live="polite"></p>
+        </form>
       </dialog>
 
       <section id="credits" class="credits" aria-labelledby="credits-heading">
